@@ -1,107 +1,393 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="css/main.css">    
-    <link rel="shortcut icon" type="shortcuticon" href="image/logo.png">
-    <title>ART-HR Management</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="css/main.css">
+<link rel="stylesheet" href="css/status.css">
+<link rel="shortcut icon" href="image/stationery.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" />
+<title>Stationery</title>
 </head>
-<body>
-    <div class="login-container">
-        <div class="welc"> 
-        <div class="login_form">
-            <div class="title_lg">
-                <h2>Sign In</h2> 
-                <div class="login_logo">
-                    <img src="image/logo-icon.png" class="slider-img" alt="Image 1">
-                </div>      
-                <p>Use your username and password</p>
-            </div>  
-                <div id="error-message" style="color: red; text-align: center; margin-bottom: 10px; font-size: 11px;">                    
-                </div>  
-            <form id="loginForm">
-                <input type="text" placeholder="User Name" id="username" name="username" autocomplete="off" required>
-                <div class="password-container">
-                    <input type="password" placeholder="Password" id="password" name="password" autocomplete="off" required>
-                    <span id="togglePassword" style="font-size: 8px;">Show Password</span>
+<body>    
+<main id="app"></main>
+
+<template id="loginView">
+    <div class="loginBox"> 
+        <div class="login_icon"><i class="fa-solid fa-key"></i></div> 
+            <div class="login_form">                
+        <div class="login_title"><h3 id="companyName">A R T Leasing</h3></div>
+                <p id="error-message"></p>
+                    <form id="loginForm">
+                        <input type="text" placeholder="User Name" id="username" name="username" autocomplete="off" required>                
+                        <div class="password-container">                    
+                            <input type="password" placeholder="Password" id="password" name="password" autocomplete="off" required>                    
+                            <span id="togglePassword" style="font-size: 8px;">Show Password</span>                
+                        </div>                
+                        <input type="submit" value="Login">            
+                    </form>            
+                </div>        
+            </div> 
+</template>
+
+<template id="adminDataView">
+    <div class="container">
+        
+        <div class="content">
+            <section class="admin-data-page">
+                <h1 id="adminDataTitle"></h1>
+                <p id="adminDataDescription">                    
+                </p><div class="admin-data-list" id="adminDataList">                    
                 </div>
-                <input type="submit" value="Login">
-            </form>
+            </section>
         </div>
-    </div> 
-     <script>
-            document.getElementById('loginForm').addEventListener('submit', async function(event) {
-         event.preventDefault();      
-         const username = document.getElementById('username').value.trim();
-         const password = document.getElementById('password').value.trim();
-         const errorMessage = document.getElementById('error-message'); 
-         errorMessage.innerHTML = "";      
-         // Get current date and time
-         const now = new Date();
-         const day = now.getDay(); 
-         const hours = now.getHours();
-         const minutes = now.getMinutes();     
-         const startHour = 9, startMinute = 30;
-         const endHour = 23, endMinute = 45;         
-         if (day === 0) {
-             errorMessage.innerHTML = "Login is not allowed";
-             return;
-         }         
-         if (
-             (hours < startHour || (hours === startHour && minutes < startMinute)) || 
-             (hours > endHour || (hours === endHour && minutes > endMinute))
-         ) {
-             errorMessage.innerHTML = "Login is not allowed";
-             return;
-         }     
-         try {             
-             const response = await fetch('resources/username.json');
-             if (!response.ok) {
-                 throw new Error(`HTTP error! Status: ${response.status}`);
-             }
-             const users = await response.json();             
-             const user = users.find(user => user.username === username && user.password === password);
-             if (user) {
-                 try { 
-                     localStorage.setItem('userName', user.branch); 
-                    // Redirect based on ID
-                    if (user.id === '1') {
-                        window.location.href = './branch_dashboard';
+    </div>
+</template>
 
-                    } else if (user.id === '2') {
-                        window.location.href = './ho_dashboard';
-                    } else {
-                        alert('Invalid user ID. Please contact support.');
-                    }
-                 } catch (error) {
-                     console.error("Failed to save branch info in localStorage:", error);
-                     errorMessage.innerHTML = "An error occurred while logging in. Please try again.";
-                 }
-             } else {
-                 errorMessage.innerHTML = "Invalid username or password.";
-             }
-         } catch (error) {
-             console.error("Error fetching or processing user data:", error);
-             errorMessage.innerHTML = "An error occurred while logging in. Please try again.";
-         }
-     });
+<template id="userManagementView">
+  <main class="admin-data-page user-management-page">
+    <header class="user-page-heading">
+      <div><span class="orders-eyebrow">ADMIN PORTAL</span><h1>User Management</h1><p id="userPageMessage">Manage login accounts and branch access.</p></div>
+      <button id="newUserBtn" class="orders-primary-btn" type="button"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> New user</button>
+    </header>
+    <div class="user-table-toolbar"><span id="userCount">Loading users…</span><span>Scroll to view all users</span></div>
+    <div class="user-table-scroll" tabindex="0" aria-label="Scrollable user list">
+      <table class="user-table"><thead><tr><th>Username</th><th>Branch / Name</th><th>Role</th><th>Actions</th></tr></thead><tbody id="userTableBody"><tr><td colspan="4">Loading users…</td></tr></tbody></table>
+    </div>
+  </main>
+  <div id="userModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
+    <form class="modal-content user-form" id="userForm">
+      <div class="user-modal-heading"><div><span class="orders-eyebrow">ACCOUNT DETAILS</span><h2 id="userModalTitle">New user</h2></div><button id="closeUserModal" class="order-form-close" type="button" aria-label="Close">×</button></div>
+      <input id="userRecordId" type="hidden">
+      <label class="modal-label" for="userUsername">Username</label><input id="userUsername" class="user-form-input" required autocomplete="username">
+      <label class="modal-label" for="userBranch">Branch / Name</label><input id="userBranch" class="user-form-input" required>
+      <label class="modal-label" for="userRoleSelect">Role</label><select id="userRoleSelect" class="user-form-input"><option value="1">Branch</option><option value="2">Admin</option></select>
+      <label class="modal-label" for="userPassword">Password <span id="passwordHint"></span></label><input id="userPassword" class="user-form-input" type="password" autocomplete="new-password">
+      <div class="modal-buttons"><button id="cancelUserBtn" type="button">Cancel</button><button id="saveUserBtn" type="submit">Save user</button></div>
+    </form>
+  </div>
+</template>
 
-     document.getElementById("togglePassword").addEventListener("click", function () {
-    const passwordField = document.getElementById("password");    
-    // Toggle between "password" and "text" type
-    if (passwordField.type === "password") {
-        passwordField.type = "text";
-        this.innerText = "Hide"; 
-    } else {
-        passwordField.type = "password";
-        this.innerText = "Show Password";
-    }
-});
+<template id="branchListView">
+  <main class="branch-list-page">
+    <section class="branch-list-hero">
+      <div><span class="orders-eyebrow">ADMIN PORTAL</span><h1>Branches</h1><p>All available branches</p></div>
+      <div class="branch-list-total"><i class="fa-solid fa-building" aria-hidden="true"></i><strong id="branchCount">0</strong></div>
+    </section>
+    <section class="branch-list-panel">
+      <div class="branch-list-heading"><div><h2>Branch list</h2><p>Branches available for stationery orders</p></div></div>
+      <div id="branchList" class="branch-list-items" aria-live="polite"><p class="branch-list-empty">Loading branches…</p></div>
+    </section>
+  </main>
+</template>
 
-    localStorage.clear();
+<template id="hoDashboardView">
+  <main class="dashboard-page">
+    <section class="dashboard-hero">
+      <div><span class="dashboard-eyebrow">ADMIN DASHBOARD</span><h1>Order Management</h1><p>Manage new stationery requests and dispatch items to branches.</p></div>
+      <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i>
+    </section>
+    <section class="dashboard-actions" aria-label="Order actions">
+      <a class="dashboard-action dashboard-action-new" href="?view=stationery">
+        <span class="dashboard-action-icon"><i class="fa-solid fa-cart-plus" aria-hidden="true"></i></span>
+        <span><strong>New Order</strong><small>Create a stationery order</small></span><i class="fa-solid fa-arrow-right dashboard-arrow" aria-hidden="true"></i>
+      </a>
+      <a class="dashboard-action dashboard-action-send" href="?view=stationery&status=Send">
+        <span class="dashboard-action-icon"><i class="fa-solid fa-truck-fast" aria-hidden="true"></i></span>
+        <span><strong>Order Item Send</strong><small>Review orders and update dispatch</small></span><i class="fa-solid fa-arrow-right dashboard-arrow" aria-hidden="true"></i>
+      </a>
+    </section>
+    <section class="dashboard-stats" aria-label="Order summary">
+      <article class="dashboard-stat"><span>New orders</span><strong id="dashboardNewCount">—</strong><i class="fa-solid fa-inbox" aria-hidden="true"></i></article>
+      <article class="dashboard-stat"><span>Items sent</span><strong id="dashboardSentCount">—</strong><i class="fa-solid fa-box" aria-hidden="true"></i></article>
+      <article class="dashboard-stat"><span>Total orders</span><strong id="dashboardTotalCount">—</strong><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i></article>
+    </section>
+    <section class="dashboard-recent">
+      <div class="dashboard-section-heading"><div><h2>Recent orders</h2><p>Latest requests from all branches</p></div><a href="?view=stationery">View all <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
+      <div class="dashboard-table-wrap"><table class="dashboard-table"><thead><tr><th>Branch</th><th>Order date</th><th>Status</th></tr></thead><tbody id="orderTableBody"><tr><td colspan="3">Loading orders…</td></tr></tbody></table></div>
+    </section>
+  </main>
+</template>
+
+<template id="branchStationeryView">
+  <main class="orders-page branch-orders-page">
+    <section class="orders-hero">
+      <div>
+        <span class="orders-eyebrow">BRANCH PORTAL</span>
+        <h1>Stationery orders</h1>
+        <p>Place a new request and track the status of your recent orders.</p>
+      </div>
+      <button id="orderBtn" class="orders-primary-btn" type="button"><i class="fa-solid fa-plus"></i> New order</button>
+    </section>
+    <section class="orders-panel">
+      <div class="orders-panel-heading">
+        <div><h2>Order history</h2><p>Your latest stationery requests</p></div>
+      </div>
+      <div class="orders-table-wrap">
+        <table class="orders-table branch-orders-table">
+          <thead><tr><th scope="col">Order date</th><th scope="col">Items</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+          <tbody id="reportContainer"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="branchStatusTitle">
+    <div class="modal-content">
+      <h3 id="branchStatusTitle">Update order status</h3>
+      <label class="modal-label" for="modalStatusDropdown">Status</label>
+      <select id="modalStatusDropdown" required>
+        <option value="Received">Received</option>
+        <option value="Not-Received">Not received</option>
+      </select>
+      <div class="modalMssg"><label class="modal-label" for="statusMssg">Remarks</label><textarea placeholder="Add a note about missing items…" id="statusMssg" autocomplete="off"></textarea></div>
+      <div id="modalCheckboxContainer"></div>
+      <div class="modal-buttons"><button id="saveEditBtn" type="button">Save changes</button><button id="closeModalBtn" type="button">Cancel</button></div>
+    </div>
+  </div>
+
+  <div class="Stationary_poup" role="dialog" aria-modal="true" aria-labelledby="newOrderTitle">
+    <div class="Stationary-2">
+      <div class="order-form-heading"><div><span class="orders-eyebrow">NEW REQUEST</span><h3 id="newOrderTitle"><i class="fa-solid fa-cart-shopping"></i> Choose stationery</h3></div><button class="order-form-close clear" type="reset" form="collectionForm" aria-label="Close order form">×</button></div>
+      <form action="#" id="collectionForm">
+        <input type="hidden" id="id">
+        <div class="content_1">
+
+            <div class="item-group">     
+              <div class="item-group-Heading" style="border-bottom: 1px solid #183380;"><h4><i class="fa-solid fa-cubes"></i> Gold Loan</h4></div>  
+              <div class="item-group-items">
+                <label class="input-box"><span><i class="fa-solid fa-receipt"></i> Printing Paper</span><input type="checkbox" id="printingpaper" name="Printing Paper" class="item-checkbox"></label>        
+          <label class="input-box"><span><i class="fa-solid fa-tarp"></i> Gold Cover</span><input type="checkbox" id="goldCover" name="Gold Cover" class="item-checkbox"></label>
+          <label class="input-box"><span><i class="fa-regular fa-address-card"></i> KYC Book</span><input type="checkbox" id="KYCBooks" name="kycBook" class="item-checkbox"></label>
+          <label class="input-box"><span><i class="fa-solid fa-note-sticky"></i> Sticker</span><input type="checkbox" id="sticker" name="sticker" class="item-checkbox"></label>                   
+          <div id="pledgeNumberBox" class="pledge-field" style="display:none"><input type="number" placeholder="Next pledge number" id="pledgeNumber" name="pledgeNumber" autocomplete="off"></div>
+          </div>
+          </div> 
+
+          <div class="item-group">  
+            <div class="item-group-Heading" style="border-bottom: 1px solid #000;"><h4><i class="fa-solid fa-coins"></i> Chits</h4></div>  
+              <div class="item-group-items"> 
+                <label class="input-box"><span><i class="fa-solid fa-rectangle-list"></i> Chitty Voucher</span><input type="checkbox" id="ctyvr" name="Chitty Voucher" class="item-checkbox"></label>
+          <label class="input-box"><span><i class="fa-solid fa-file-contract"></i> Chitty Form</span><input type="checkbox" id="chiyform" name="chiyform" class="item-checkbox"></label>
+          <label class="input-box"><span><i class="fa-solid fa-rectangle-list"></i> Receipt Book</span><input type="checkbox" id="ctyrp" name="ctyrp" class="item-checkbox"></label>
+          </div>
+          </div>
+
+            <div class="item-group">
+              <div class="item-group-Heading" style="border-bottom: 1px solid #000;"><h4><i class="fa-solid fa-receipt"></i> Accounts</h4></div>  
+              <div class="item-group-items"> 
+                 <label class="input-box"><span><i class="fa-solid fa-book"></i> Pledge Book</span><input type="checkbox" id="pledgbook" name="pledgbook" class="item-checkbox"></label>    
+                  <label class="input-box"><span><i class="fa-solid fa-book"></i> Cash Book</span><input type="checkbox" id="cashbook" name="cashbook" class="item-checkbox"> </label>   
+                   <label class="input-box"><span><i class="fa-solid fa-book"></i> Ledger</span><input type="checkbox" id="ledger" name="ledger" class="item-checkbox"></label>
+                   <label class="input-box"><span><i class="fa-solid fa-file-pen"></i> Stock Register</span><input type="checkbox" id="stockregister" name="stockregister" class="item-checkbox"></label>
+                <label class="input-box"><span><i class="fa-solid fa-rectangle-list"></i> Voucher</span><input type="checkbox" id="Vocher" name="Vocher" class="item-checkbox"></label>        
+                   </div>
+            </div>
+
+          <div class="item-group">
+              <div class="item-group-Heading" style="border-bottom: 1px solid #000;"><h4><i class="fa-solid fa-list"></i> Others</h4></div>  
+              <div class="item-group-items">  
+                 <label class="input-box"><span><i class="fa-solid fa-envelope-open-text"></i> Inland Letter</span><input type="checkbox" id="Inlandletter" name="Inlandletter" class="item-checkbox"></label>
+          <label class="input-box"><span><i class="fa-solid fa-envelope"></i> Envelope (Small)</span><input type="checkbox" id="whitecover" name="whitecover" class="item-checkbox"></label>
+          <label class="input-box"><span><i class="fa-solid fa-envelope"></i> Envelope (Big)</span><input type="checkbox" id="whitecover1" name="whitecover1" class="item-checkbox"></label>  
+           <label class="input-box"><span><i class="fa-solid fa-book-open"></i> RD Book</span><input type="checkbox" id="rdbook" name="rdbook" class="item-checkbox"></label>
+          <label class="input-box"><span><i class="fa-brands fa-leanpub"></i> Carbon Paper</span><input type="checkbox" id="carbon" name="carbon" class="item-checkbox"></label>  
+              </div>
+          </div>
+
+        </div>
+
+        <input type="hidden" id="status" name="order OK" value="Order OK">
+        <input type="hidden" id="mssge" name="Message" value="">
+        <input type="hidden" id="Details" name="Details" value="">
+        <div class="btn-cnt"><button type="reset" class="clear order-cancel">Cancel</button><button type="submit" class="save">Place order</button></div>
+      </form>
+    </div>
+  </div>
+</template>
+
+<template id="hoStationeryView">
+                <main class="orders-page admin-orders-page">
+                    <section class="orders-hero admin-orders-hero">
+                        <div><span class="orders-eyebrow">ADMIN PORTAL</span>
+                            <h1>Stationery orders</h1>
+                            <p>Review branch requests and update dispatch status.</p>
+                        </div>
+                        <div class="orders-summary-icon"><i class="fa-solid fa-boxes-stacked"></i></div>
+                    </section>
+                    <section class="orders-panel">
+                        <div class="orders-filters">
+                            <div class="filter-field"><label for="branchList">Branch</label><select id="branchList">
+                                    <option value="Full">All branches</option>
+                                </select></div>
+                            <div class="filter-field"><label for="statusFilter">Order status</label><select
+                                    id="statusFilter">
+                                    <option value="order Success">NEW ODER</option>
+                                    <option value="all">All ODER</option>
+                                    <option value="Send">COMPLETE</option>
+                                    <option value="Re-Send">RE-SEND</option>
+                                </select></div>
+                        </div>
+                        <div id="reportContainer" class="orders-grid"></div>
+                    </section>
+                </main>
+                <div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="adminStatusTitle">
+                    <div class="modal-content">
+                        <h3 id="adminStatusTitle">Update order</h3>
+                        <label class="modal-label" for="modalStatusDropdown">Dispatch status</label>
+                        <select id="modalStatusDropdown" required>
+                            <option value="Send">Send</option>
+                            <option value="Not-Send">Not sent</option>
+                            <option value="Re-Send">Re-send</option>
+                        </select>
+                        <div class="modalMssg"><label class="modal-label" for="Details">Dispatch
+                                details</label><textarea placeholder="Add dispatch details…" id="Details"
+                                autocomplete="off"></textarea></div>
+                        <div id="modalCheckboxContainer"></div>
+                        <div class="modal-buttons"><button id="saveEditBtn" type="button">Save changes</button><button
+                                id="closeModalBtn" type="button">Cancel</button></div>
+                    </div>
+                </div>
+</template>
+
+<script>
+(async function () {
+  const app = document.getElementById('app');
+  const params = new URLSearchParams(location.search);
+  let view = params.get('view') || 'login';
+  const role = localStorage.getItem('userRole');
+  document.body.classList.toggle('orders-body', view === 'stationery');
+  if (view !== 'login' && !localStorage.getItem('userName')) view = 'login';
+  if (view === 'stationery' && !['1','2'].includes(role)) view = 'login';
+  if (['users','branches'].includes(view) && role !== '2') view = 'login';
+  const templates = { login: 'loginView', branch: 'branchDashboardView', ho: 'hoDashboardView', branchStationery: 'branchStationeryView', hoStationery: 'hoStationeryView' };
+  const key = view === 'login' ? templates.login : view === 'dashboard' ? (role === '2' ? templates.ho : templates.branch) : view === 'stationery' ? (role === '2' ? templates.hoStationery : templates.branchStationery) : view === 'users' ? 'userManagementView' : view === 'branches' ? 'branchListView' : templates.login;
+  app.innerHTML = document.getElementById(key).innerHTML;
+  if (view === 'login') {
+    document.getElementById('loginForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const error = document.getElementById('error-message');
+      error.textContent = '';
+     
+      try {
+        const { database, ref, get } = await import('./js/firebaseConfig.js');
+        const snapshot = await get(ref(database, 'users'));
+        let users = snapshot.exists() ? Object.values(snapshot.val()) : [];
+        if (!users.length) {
+          const response = await fetch('resources/username.json');
+          if (!response.ok) throw new Error('Could not load users');
+          users = await response.json();
+        }
+        const user = users.find(item => item.username === document.getElementById('username').value.trim() && item.password === document.getElementById('password').value.trim());
+        if (!user || !['1','2'].includes(user.id)) { error.textContent = 'Invalid username or password.'; return; }
+        if (!snapshot.exists() && user.id === '2') {
+          try {
+            const { push } = await import('./js/firebaseConfig.js');
+            await Promise.all(users.map(account => push(ref(database, 'users'), account)));
+          } catch (migrationError) { console.error('Could not migrate legacy accounts:', migrationError); }
+        }
+        localStorage.setItem('userName', user.branch);
+        localStorage.setItem('userRole', user.id);
+        location.href = user.id === '1' ? '?view=stationery' : '?view=dashboard';
+      } catch (e) { console.error(e); error.textContent = 'An error occurred while logging in. Please try again.'; }
+    });
+    document.getElementById('togglePassword').addEventListener('click', function () {
+      const field = document.getElementById('password');
+      field.type = field.type === 'password' ? 'text' : 'password';
+      this.textContent = field.type === 'password' ? 'Show Password' : 'Hide';
+    });
+    return;
+  }
+  if (view !== 'login') {
+    const topbar = document.createElement('header');
+    topbar.className = 'common-topbar';
+    topbar.innerHTML = '<a class="topbar-brand" href="?view=dashboard">A R T Leasing</a><div class="topbar-menu"></div><div class="topbar-right"><p class="topbar-user"><i class="fa-solid fa-circle-user" aria-hidden="true"></i><span></span></p></div>';
+    topbar.querySelector('.topbar-user span').textContent = localStorage.getItem('userName') || '';
+    const options = role === '2'
+      ? [['Dashboard','?view=dashboard'],['View Orders','?view=stationery'],['User','?view=users'],['Branch','?view=branches']]
+      : [['Order','?view=stationery']];
+    const navLinks = document.createElement('nav');
+    navLinks.className = 'topbar-links';
+    navLinks.setAttribute('aria-label', 'Main navigation');
+    const navIcons = {
+      Dashboard: 'fa-bars-progress',
+      'View Orders': 'fa-box-open',
+      User: 'fa-user-gear',
+      Branch: 'fa-building-circle-check',
+      Order: 'fa-box-open',
+      Home: 'fa-bars-progress'
+    };
+    options.forEach(([label, href]) => {
+      const link = document.createElement('a');
+      link.href = href;
+      const linkView = new URL(href, window.location.href).searchParams.get('view');
+      if (linkView === view) {
+        link.classList.add('active');
+        link.setAttribute('aria-current', 'page');
+      }
+      link.innerHTML = `<i class="fa-solid ${navIcons[label]}" aria-hidden="true"></i><span>${label}</span>`;
+      navLinks.appendChild(link);
+    });
+    topbar.querySelector('.topbar-menu').appendChild(navLinks);
+    app.prepend(topbar);
+  }
+  if (view === 'users') {
+    await import('./js/users.js');
+    return;
+  }
+  if (view === 'branches') {
+    const list = document.getElementById('branchList');
+    try {
+      const response = await fetch('resources/droplist.json');
+      if (!response.ok) throw new Error('Unable to load data');
+      const data = await response.json();
+      const { database, ref, get } = await import('./js/firebaseConfig.js');
+      const branchSnapshot = await get(ref(database, 'branches'));
+      const branches = [...new Map([...(data.branches || []), ...(branchSnapshot.exists() ? Object.values(branchSnapshot.val()) : [])].map(branch => [String(branch).toLowerCase(), String(branch)])).values()]
+        .sort((a, b) => a.localeCompare(b));
+      document.getElementById('branchCount').textContent = branches.length;
+      list.replaceChildren();
+      if (!branches.length) {
+        list.innerHTML = '<p class="branch-list-empty">No branches found.</p>';
+      } else {
+        branches.forEach((branch, index) => {
+          const item = document.createElement('article');
+          item.className = 'branch-list-item';
+          item.innerHTML = `<span class="branch-list-index">${String(index + 1).padStart(2, '0')}</span><span class="branch-list-icon"><i class="fa-solid fa-building" aria-hidden="true"></i></span><strong></strong>`;
+          item.querySelector('strong').textContent = branch;
+          list.appendChild(item);
+        });
+      }
+    } catch (error) { list.innerHTML = '<p class="branch-list-empty">Could not load this list.</p>'; console.error(error); }
+    return;
+  }
+  const branchName = localStorage.getItem('userName') || '';
+  const name = document.getElementById('branchName');
+  if (name) name.textContent = branchName;
+  const hidden = document.getElementById('hiddenBranchName');
+  if (hidden) hidden.value = branchName;
+  if (view === 'stationery' && role !== '2') {
+    const popup = document.querySelector('.Stationary_poup');
+    const orderButton = document.getElementById('orderBtn');
+    const cancelButtons = document.querySelectorAll('.Stationary_poup .clear');
+    if (orderButton && popup) orderButton.addEventListener('click', () => { popup.style.display = 'block'; });
+    if (popup) cancelButtons.forEach((button) => button.addEventListener('click', (event) => { event.preventDefault(); popup.style.display = 'none'; }));
+    if (popup) window.addEventListener('click', (event) => { if (event.target === popup) popup.style.display = 'none'; });
+  }
+  if (view === 'dashboard') await import(role === '2' ? './js/dashho.js' : './js/dash.js');
+  if (view === 'stationery') await import(role === '2' ? './js/sationho.js' : './js/sation.js');
+})();
 </script>
-    
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
+

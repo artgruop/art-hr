@@ -1,10 +1,12 @@
-//db
-import { database, ref, push, onValue } from "./firebaseConfig.js";
+import { database, ref, onValue } from "./firebaseConfig.js";
 
 
 const collectionListDB = ref(database, "stationary"); // Fetch data from "stationary" collection
 
 const orderTableBody = document.getElementById("orderTableBody");
+const newCount = document.getElementById("dashboardNewCount");
+const sentCount = document.getElementById("dashboardSentCount");
+const totalCount = document.getElementById("dashboardTotalCount");
 
 // Function to format date as DD/MM/YYYY
 function formatDate(dateInput) {
@@ -44,23 +46,46 @@ function fetchOrders() {
             });
 
             // Sort orders by timestamp (latest first) & get last 5
-            ordersArray = ordersArray.sort((a, b) => b.timestamp - a.timestamp).slice(0, 10);
+            ordersArray = ordersArray.sort((a, b) => b.timestamp - a.timestamp).slice(0, 8);
+
+            const allOrders = [];
+            snapshot.forEach(branchSnapshot => {
+                Object.values(branchSnapshot.val() || {}).forEach(data => allOrders.push(data));
+            });
+            const isSent = order => ['send', 're-send'].includes(String(order.status || '').toLowerCase());
+            if (newCount) newCount.textContent = allOrders.filter(order => !isSent(order)).length;
+            if (sentCount) sentCount.textContent = allOrders.filter(isSent).length;
+            if (totalCount) totalCount.textContent = allOrders.length;
 
             // Clear table before inserting new data
             orderTableBody.innerHTML = ordersArray.length === 0
                 ? "<tr><td colspan='3'>No recent orders</td></tr>"
                 : ordersArray.map(order => `
                     <tr>
-                        <td>${order.branch}</td>
+                        <td>${escapeHtml(order.branch)}</td>
                         <td>${order.formattedDate}</td>
-                        <td><a class="btn1">${order.status}</a></td>
+                        <td><span class="dashboard-status ${isSent(order) ? 'is-sent' : 'is-new'}">${escapeHtml(order.status)}</span></td>
                     </tr>
                 `).join("");
 
         } else {
             orderTableBody.innerHTML = "<tr><td colspan='3'>No recent orders</td></tr>";
+            if (newCount) newCount.textContent = '0';
+            if (sentCount) sentCount.textContent = '0';
+            if (totalCount) totalCount.textContent = '0';
+        }
+        if (!snapshot.exists()) {
+            if (newCount) newCount.textContent = '0';
+            if (sentCount) sentCount.textContent = '0';
+            if (totalCount) totalCount.textContent = '0';
         }
     });
+}
+
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, character => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
 }
 
 // Fetch data when page loads

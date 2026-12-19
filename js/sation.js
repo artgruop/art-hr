@@ -1,4 +1,4 @@
-//db
+﻿//db
 import { database, ref, push, onValue, update } from "./firebaseConfig.js";
 
 const branchName = localStorage.getItem('userName') || "Unknown Branch";  // Retrieve branch name
@@ -26,18 +26,24 @@ function formatTimestamp(timestamp) {
 const checkboxFields = {
     "goldCover": "Gold Cover",
     "KYCBooks": "KYC Book",
-    "Vocher": "Voucher",
+    "printingpaper": "Printing Paper",    
     "sticker": "Sticker",
-    "Inlandletter": "Inland Letter",
-    "whitecover": "White Envelope(Small)",
-    "whitecover1": "White Envelope(Big)",
+
     "ctyrp": "Chitty Receipt Book",
     "ctyvr": "Chitty Voucher",
-    "glrecept": "Gold Loan Receipt",
-    "glapplication": "Gold Loan Application",
     "chiyform": "Chity Form",
+
+    "Inlandletter": "Inland Letter",
+    "whitecover": "White Envelope(Small)",
+    "whitecover1": "White Envelope(Big)",    
     "rdbook": "RD Book",
-    "carbon": "Carbon Paper"
+    "carbon": "Carbon Paper",
+
+    "pledgbook": "Pledge Book",
+    "cashbook": "Cash Book",
+    "ledger": "Ledger",
+    "stockregister": "Other",
+    "Vocher": "Voucher"
 };
 
 
@@ -92,34 +98,24 @@ onValue(collectionListDB, function (snapshot) {
 
         userArray.forEach(([id, data]) => {
             const formattedTimestamp = formatTimestamp(data.timestamp);
-            
-            // Convert checkbox field IDs to their corresponding display names
-            let checkboxList = Object.keys(checkboxFields)
-                .map(field => data[field] ? `<span class="badge">${checkboxFields[field]}</span>` : '')
-                .join('');
-
-            // Add pledge number if available
-            const pledgeNumberDisplay = data.pledgeNumber ? `<p>Pledge Number: <b>${data.pledgeNumber}</b></p>` : '';            
+            const selectedItems = Object.keys(checkboxFields)
+                .filter(field => data[field])
+                .map(field => checkboxFields[field]);
+            if (data.pledgeNumber) selectedItems.push();
+            const itemsDisplay = selectedItems.length
+                ? selectedItems.map(item => `<span class="badge">${item}</span>`).join('')
+                : '<span class="orders-empty-items">No items listed</span>';
 
             reportContainer.innerHTML += `
-                <div class="record-box">
-                    <div class="record-header">
-                        <h3>${data.hiddenBranchName || "Branch Name"}</h3>
-                        <p>${formattedTimestamp}</p>
-                    </div>
-                    <div class="record-content">
-                        ${checkboxList}
-                        ${pledgeNumberDisplay}
-                    </div>
-                    <div class="record-footer">
-                        <p><b>Status:</b> <strong>${data.status || "Unknown"}</strong></p>
-                        <p class="msge"><b>Remarks:</b> <strong>${data.mssge || ""}</strong></p>
-                        <button class="btn-edit-status" data-id="${id}" data-status="${data.status || 'Pending'}">Update Status</button>
-                    </div>
-                </div>`;
+                <tr>
+                    <td class="branch-order-date">${formattedTimestamp}</td>
+                    <td class="branch-order-items">${itemsDisplay}</td>
+                    <td><span class="branch-order-status">${data.status || "Unknown"}</span></td>
+                    <td><button class="btn-edit-status" data-id="${id}" data-status="${data.status || 'Pending'}">Update</button></td>
+                </tr>`;
         });
     } else {
-        reportContainer.innerHTML = "<p class='no-records'><b>No Record Found</b></p>";
+        reportContainer.innerHTML = "<tr><td class='no-records' colspan='4'><b>No orders found</b></td></tr>";
     }     
 });
 
@@ -129,6 +125,8 @@ const modal = document.getElementById("modal");
 const modalStatusDropdown = document.getElementById("modalStatusDropdown");
 
 const closeModalBtn = document.getElementById("closeModalBtn");
+const saveEditBtn = document.getElementById("saveEditBtn");
+const statusMssg = document.getElementById("statusMssg");
 
 document.addEventListener("click", function (e) {
     let editButton = e.target.closest(".btn-edit-status");
@@ -148,8 +146,7 @@ if (saveEditBtn) {
             const newStatus = modalStatusDropdown.value; 
             const newmssg = statusMssg.value;            
             const updateRef = ref(database, `stationary/${branchName}/${currentEditId}`);            
-            update(updateRef, { status: newStatus })
-            update(updateRef, { mssge: newmssg })
+            update(updateRef, { status: newStatus, mssge: newmssg })
                 .then(() => {
                     console.log("Status updated successfully!");
                     modal.style.display = "none"; 
@@ -167,3 +164,4 @@ if (closeModalBtn) {
         modal.style.display = "none";
     });
 }
+
